@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>عارض HTML الخاص</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="عارض ملفات HTML يعمل داخل المتصفح. تختار ملفاً من جهازك فيظهر كأنه موقع، دون رفعه لأي خادم. HTML viewer and previewer.">
 <style>
 :root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#14302d;--mute:#56706c;--line:#c5d6d3;--acc:#0f766e;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -56,11 +57,13 @@ iframe{flex:1;width:100%;border:0;background:#fff;color-scheme:light}
 const $=id=>document.getElementById(id);
 const CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'";
 let current="",last=null;
+const app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const enter=()=>{$('view').classList.toggle('full',!app);if(!app)$('show').style.display='none'};
 const read=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r['readAs'+how](f)});
 function show(html,name){
   current='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">'+html.replace(/^\uFEFF?\s*<!doctype[^>]*>/i,'');
   $('frame').srcdoc=current;$('name').value=name.replace(/\.html?$/i,'').trim().replace(/\s+/g,'-')||'mysite';
-  last={html:current,name:$('name').value};$('fwd').disabled=true;
+  last={html:current,name:$('name').value};$('fwd').disabled=true;enter();
   $('home').style.display='none';$('view').style.display='flex';
 }
 async function open(list){
@@ -92,9 +95,9 @@ function home(){$('frame').srcdoc='';$('view').style.display='none';$('view').cl
 $('back').onclick=$('tabs').onclick=home;
 $('add').onclick=()=>{$('code').value='';home()};
 $('pickNew').onclick=()=>$('pick').click();
-$('fwd').onclick=()=>{current=last.html;$('frame').srcdoc=current;$('name').value=last.name;$('home').style.display='none';$('view').style.display='flex'};
+$('fwd').onclick=()=>{current=last.html;$('frame').srcdoc=current;$('name').value=last.name;$('home').style.display='none';$('view').style.display='flex';enter()};
 $('hide').onclick=()=>$('view').classList.add('full');
-$('show').onclick=()=>$('view').classList.remove('full');
+$('show').onclick=()=>app?$('view').classList.remove('full'):home();
 $('name').onchange=()=>{if(last)last.name=$('name').value};
 </script>
 </body>
