@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>عارض HTML الخاص</title>
+<meta name="claude:search" content="عارض ملفات HTML يعمل داخل المتصفح. تختار ملفاً من جهازك فيظهر كأنه موقع، دون رفعه لأي خادم. HTML viewer and previewer.">
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#14302d;--mute:#56706c;--line:#c5d6d3;--acc:#0f766e;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1c1b;--card:#162a28;--ink:#e3efed;--mute:#9bb5b1;--line:#2c4744;--acc:#5ecfc0;--on:#06231f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1c1b;--card:#162a28;--ink:#e3efed;--mute:#9bb5b1;--line:#2c4744;--acc:#5ecfc0;--on:#06231f}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,"Segoe UI",Tahoma,sans-serif}
+#home{max-width:34rem;margin:auto;padding:2.5rem 1.25rem}
+h1{margin:0 0 .25rem;font-size:1.8rem}
+p{color:var(--mute);margin:.4rem 0}
+.drop{display:block;margin:1.5rem 0;padding:2.5rem 1rem;text-align:center;border:2px dashed var(--acc);border-radius:14px;background:var(--card);cursor:pointer}
+.drop:focus-within{outline:3px solid var(--acc)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+textarea{width:100%;min-height:8rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.7rem;font-family:monospace;direction:ltr}
+button{background:var(--acc);color:var(--on);border:0;border-radius:8px;padding:.55rem 1.1rem;font:inherit;cursor:pointer}
+#view{display:none;height:100%;flex-direction:column}
+.bar{display:flex;direction:ltr;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .75rem;background:#34373a;color:#fff}
+.bar button{background:none;color:#fff;padding:0;min-width:44px;height:44px;font-size:1.6rem;line-height:1;border-radius:50%}
+.bar button:disabled{opacity:.35}
+#url{flex:1;min-width:0;display:flex;justify-content:center;background:#5f6366;border-radius:99px;padding:.5rem 1rem}
+#name{min-width:2ch;max-width:75%;field-sizing:content;background:none;border:0;color:#fff;font:inherit;text-align:right;padding:0}
+#show{display:none;position:fixed;left:.6rem;bottom:calc(.6rem + env(safe-area-inset-bottom,0px));background:#34373acc;color:#fff}
+.full .bar{display:none}
+.full #show{display:block}
+iframe{flex:1;width:100%;border:0;background:#fff;color-scheme:light}
+</style>
+</head>
+<body>
+<main id="home">
+<h1>افتح ملفك كأنه موقع</h1>
+<p>الملف يُقرأ ويشتغل داخل متصفحك فقط. ما ينرفع ولا ينحفظ.</p>
+<label class="drop">
+<strong>اضغط لاختيار الملف، أو اسحبه هنا</strong>
+<p>لو الموقع أكثر من ملف (CSS وJS وصور) حددها كلها مع بعض</p>
+<input id="pick" type="file" multiple>
+</label>
+<p id="msg" role="status"></p>
+<p>أو الصق الكود:</p>
+<textarea id="code" aria-label="كود HTML" placeholder="<h1>Hello</h1>"></textarea>
+<button id="run">شغّل الكود</button>
+</main>
+<section id="view">
+<div class="bar"><button id="hide" aria-label="ملء الشاشة">•••</button><label id="url" dir="ltr"><input id="name" aria-label="اسم الموقع" spellcheck="false" autocapitalize="off"><span>.local</span></label><button id="again" aria-label="تحديث">⟳</button></div>
+<iframe id="frame" title="معاينة الملف" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+<div class="bar"><button id="pickNew" aria-label="اختيار ملف">⌕</button><button id="tabs" aria-label="الرئيسية">▢</button><button id="add" aria-label="جديد">+</button><button id="fwd" aria-label="للأمام" disabled>←</button><button id="back" aria-label="رجوع">→</button></div>
+<button id="show">إظهار الأشرطة</button>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'";
+let current="",last=null;
+const read=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r['readAs'+how](f)});
+function show(html,name){
+  current='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">'+html.replace(/^\uFEFF?\s*<!doctype[^>]*>/i,'');
+  $('frame').srcdoc=current;$('name').value=name.replace(/\.html?$/i,'').trim().replace(/\s+/g,'-')||'mysite';
+  last={html:current,name:$('name').value};$('fwd').disabled=true;
+  $('home').style.display='none';$('view').style.display='flex';
+}
+async function open(list){
+  const files=[...list];
+  const page=files.find(f=>/^index\.html?$/i.test(f.name))||files.find(f=>/\.html?$/i.test(f.name));
+  if(!page){$('msg').textContent='ما فيه ملف بصيغة ‎.html بين اللي اخترته. اختر ملف HTML.';return}
+  $('msg').textContent='';
+  try{
+    let html=await read(page,'Text');
+    for(const f of files){
+      if(f===page)continue;
+      const n=f.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      const ref=new RegExp('(["\'(])(?:[^"\'()<>\\s:]*/)?'+n+'(?=["\')])','g');
+      if(!ref.test(html))continue;
+      let url=await read(f,'DataURL');
+      const type=/\.css$/i.test(f.name)?'text/css':/\.js$/i.test(f.name)?'text/javascript':null;
+      if(type)url=url.replace(/^data:[^;,]*/,'data:'+type);
+      html=html.replace(ref,(m,q)=>q+url);
+    }
+    show(html,page.name);
+  }catch(e){$('msg').textContent='تعذرت قراءة الملف. جرّب تختاره مرة ثانية.'}
+}
+$('pick').onchange=e=>{open(e.target.files);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)open(e.dataTransfer.files)});
+$('run').onclick=()=>{if($('code').value.trim())show($('code').value,'mysite')};
+$('again').onclick=()=>{$('frame').srcdoc=current};
+function home(){$('frame').srcdoc='';$('view').style.display='none';$('view').classList.remove('full');$('home').style.display='';$('fwd').disabled=!last}
+$('back').onclick=$('tabs').onclick=home;
+$('add').onclick=()=>{$('code').value='';home()};
+$('pickNew').onclick=()=>$('pick').click();
+$('fwd').onclick=()=>{current=last.html;$('frame').srcdoc=current;$('name').value=last.name;$('home').style.display='none';$('view').style.display='flex'};
+$('hide').onclick=()=>$('view').classList.add('full');
+$('show').onclick=()=>$('view').classList.remove('full');
+$('name').onchange=()=>{if(last)last.name=$('name').value};
+</script>
+</body>
+</html>
