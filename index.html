@@ -54,6 +54,7 @@ iframe{flex:1;width:100%;border:0;background:#fff;color-scheme:light}
 <button id="show">إظهار الأشرطة</button>
 </section>
 <script>
+(()=>{
 const $=id=>document.getElementById(id);
 const CSP="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data:; style-src 'unsafe-inline' data:; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'";
 let current="",last=null;
@@ -62,6 +63,10 @@ const enter=()=>{$('view').classList.toggle('full',!app);if(!app)$('show').style
 const read=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r['readAs'+how](f)});
 function show(html,name){
   current='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">'+html.replace(/^\uFEFF?\s*<!doctype[^>]*>/i,'');
+  if(!app){
+    const page=current.replace('<meta charset="utf-8">','<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">');
+    document.open();document.write(page);document.close();return;
+  }
   $('frame').srcdoc=current;$('name').value=name.replace(/\.html?$/i,'').trim().replace(/\s+/g,'-')||'mysite';
   last={html:current,name:$('name').value};$('fwd').disabled=true;enter();
   $('home').style.display='none';$('view').style.display='flex';
@@ -99,6 +104,7 @@ $('fwd').onclick=()=>{current=last.html;$('frame').srcdoc=current;$('name').valu
 $('hide').onclick=()=>$('view').classList.add('full');
 $('show').onclick=()=>app?$('view').classList.remove('full'):home();
 $('name').onchange=()=>{if(last)last.name=$('name').value};
+})();
 </script>
 </body>
 </html>
